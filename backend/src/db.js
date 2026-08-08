@@ -1,9 +1,10 @@
-const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 5432,
-  database: process.env.DB_NAME || 'cinemaseat',
-  user: process.env.DB_USER || 'cinemaseat',
-  password: process.env.DB_PASSWORD || 'cinemaseat'
-};
+const { Pool } = require("pg");
 
-module.exports = dbConfig;
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false
+  }
+});
+
+module.exports = pool;
