@@ -1,463 +1,568 @@
+// =============================================================================
+// server.js — CinemaSeat backend (Express + PostgreSQL)
+// =============================================================================
+// Implements the API + the gateway-mock webhook used by the demo. The
+// companion file worker.js is started from here so a single container
+// hosts both the HTTP layer and the periodic cleanup jobs.
+//
+// All /api routes are mounted BEFORE the static file middleware so that
+// /api/* always wins over frontend assets of the same name.
+// =============================================================================
+
 const express = require("express");
 const cors = require("cors");
-const { v4: uuidv4 } = require("uuid");
+const path = require("path");
 const crypto = require("crypto");
 const db = require("./db");
+const worker = require("./worker");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const HOLD_TTL_SECONDS = parseInt(process.env.HOLD_TTL_SECONDS || "300");
+const HOLD_TTL_SECONDS = parseInt(process.env.HOLD_TTL_SECONDS || "300", 10);
 const GATEWAY_SECRET = process.env.GATEWAY_SECRET || "z2p-2026-secret";
 
-// Middleware
-app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
+// ----- Middleware ------------------------------------------------------------
+app.use(
+  express.json({
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(cors());
 
-// ========================
-// HEALTH CHECK ENDPOINT
-// ========================
-app.get("/health", async (req, res) => {
+// ----- Validation helpers ----------------------------------------------------
+const PHONE_RE = /^\+?[0-9]{8,15}$/;
+const BOOKING_REF_RE = /^bk_[A-Za-z0-9_]+$/;
+
+function isValidPhone(p) {
+  return typeof p === "string" && PHONE_RE.test(p);
+}
+
+function badRequest(res, message) {
+  return res.status(400).json({ error: "bad_request", message });
+}
+
+// ----- Response-shape adapters ----------------------------------------------
+// The frontend (app.js) was originally written against a mock layer that
+// returned rich display fields (poster URL, duration, startTime, ...).
+// The SQL schema is intentionally lean (poster_url, duration_minutes, ...)
+// so the adapter layer keeps both worlds happy without leaking SQL column
+// names into the UI.
+
+function adaptMovie(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    genre: row.genre,
+    duration: row.duration_minutes,
+    rating: row.rating != null ? Number(row.rating) : null,
+    poster: row.poster_url,
+    banner: row.banner_url,
+    releaseDate: row.release_date,
+    createdAt: row.created_at,
+  };
+}
+
+function adaptShowtime(row) {
+  // Combine show_date + show_time into a single ISO-ish string so the
+  // frontend new Date(showtime.startTime) parser works.
+  const startTime =
+    row.show_date && row.show_time
+      ? new Date(String(row.show_date) + "T" + String(row.show_time) + "Z").toISOString()
+      : null;
+  return {
+    id: row.id,
+    movieId: row.movie_id,
+    theatreId: row.theatre_id,
+    movieTitle: row.movie_title,
+    theatreName: row.theatre_name,
+    location: row.location,
+    date: row.show_date,
+    time: row.show_time,
+    startTime: startTime,
+    price: row.price != null ? Number(row.price) : null,
+  };
+}
+
+function adaptSeat(row) {
+  return {
+    id: row.seat_id,
+    row: row.row_number,
+    number: row.seat_number,
+    seatNumber: String(row.row_number) + String(row.seat_number),
+    category: row.category,
+    status: row.status,
+    holdExpiresAt: row.hold_expires_at,
+  };
+}
+
+function adaptBooking(row) {
+  return {
+    bookingRef: row.booking_ref,
+    status: row.status,
+    paymentStatus: row.payment_status,
+    phone: row.phone,
+    showtimeId: row.showtime_id,
+    seatId: row.row_number + String(row.seat_number),
+    seatNumber: String(row.row_number) + String(row.seat_number),
+    movieTitle: row.movie_title,
+    theatreName: row.theatre_name,
+    location: null,
+    date: row.show_date,
+    time: row.show_time,
+    startTime:
+      row.show_date && row.show_time
+        ? new Date(String(row.show_date) + "T" + String(row.show_time) + "Z").toISOString()
+        : null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// =============================================================================
+// HEALTH CHECK
+// =============================================================================
+app.get("/health", async (_req, res) => {
   try {
-    // Fast health check - doesn't wait for gateway
-    res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
-  } catch (err) {
-    res.status(200).json({ status: "ok" }); // Always return 200 even if db is down
+    await db.query("SELECT 1");
+    res.status(200).json({ status: "ok", db: "up" });
+  } catch {
+    res.status(200).json({ status: "ok", db: "down" });
   }
 });
 
-// ========================
-// MOVIES ENDPOINT
-// ========================
-app.get("/api/movies", async (req, res) => {
+// =============================================================================
+// MOVIES
+// =============================================================================
+app.get("/api/movies", async (_req, res) => {
   try {
-    const result = await db.query("SELECT * FROM movies ORDER BY release_date DESC");
-    res.json(result.rows);
+    const result = await db.query(
+      "SELECT * FROM movies ORDER BY release_date DESC NULLS LAST"
+    );
+    res.json(result.rows.map(adaptMovie));
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to fetch movies" });
+    console.error("/api/movies", err);
+    res.status(500).json({ error: "internal_error" });
   }
 });
 
-// ========================
-// SHOWTIMES ENDPOINT
-// ========================
+app.get("/api/movies/:id", async (req, res) => {
+  try {
+    const result = await db.query("SELECT * FROM movies WHERE id = $1", [
+      req.params.id,
+    ]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "not_found" });
+    }
+    res.json(adaptMovie(result.rows[0]));
+  } catch (err) {
+    console.error("/api/movies/:id", err);
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+// =============================================================================
+// SHOWTIMES
+// =============================================================================
 app.get("/api/showtimes", async (req, res) => {
   try {
     const { movieId, theatreId, date } = req.query;
-    let query = `
-      SELECT s.*, m.title as movie_title, t.name as theatre_name 
-      FROM showtimes s
-      JOIN movies m ON s.movie_id = m.id
-      JOIN theatres t ON s.theatre_id = t.id
-      WHERE 1=1
-    `;
+    const filters = [];
     const params = [];
-
     if (movieId) {
       params.push(movieId);
-      query += ` AND s.movie_id = $${params.length}`;
+      filters.push("s.movie_id = $" + params.length);
     }
     if (theatreId) {
       params.push(theatreId);
-      query += ` AND s.theatre_id = $${params.length}`;
+      filters.push("s.theatre_id = $" + params.length);
     }
     if (date) {
       params.push(date);
-      query += ` AND s.show_date = $${params.length}`;
+      filters.push("s.show_date = $" + params.length);
     }
-
-    query += " ORDER BY s.show_date, s.show_time";
-
-    const result = await db.query(query, params);
-    res.json(result.rows);
+    const where = filters.length ? "WHERE " + filters.join(" AND ") : "";
+    const result = await db.query(
+      "SELECT s.*, m.title as movie_title, t.name as theatre_name " +
+        "FROM showtimes s " +
+        "JOIN movies   m ON s.movie_id   = m.id " +
+        "JOIN theatres t ON s.theatre_id = t.id " +
+        where + " " +
+        "ORDER BY s.show_date, s.show_time",
+      params
+    );
+    res.json(result.rows.map(adaptShowtime));
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to fetch showtimes" });
+    console.error("/api/showtimes", err);
+    res.status(500).json({ error: "internal_error" });
   }
 });
 
-// ========================
-// SEAT MAP ENDPOINT (GET /api/showtimes/:id/seats)
-// ========================
+// =============================================================================
+// SEATS FOR A SHOWTIME
+// =============================================================================
 app.get("/api/showtimes/:id/seats", async (req, res) => {
   try {
-    const { id } = req.params;
-
-    const result = await db.query(`
-      SELECT 
-        s.id,
-        s.row_number,
-        s.seat_number,
-        COALESCE(ss.status, 'AVAILABLE') as status,
-        COALESCE(ss.hold_expires_at, NULL) as hold_expires_at
-      FROM seats s
-      LEFT JOIN seat_status ss ON s.id = ss.seat_id
-      WHERE s.showtime_id = $1
-      ORDER BY s.row_number, s.seat_number
-    `, [id]);
-
-    // Clean up expired holds
-    for (const seat of result.rows) {
-      if (seat.status === 'HELD' && seat.hold_expires_at && new Date(seat.hold_expires_at) < new Date()) {
-        await db.query(
-          "UPDATE seat_status SET status = 'AVAILABLE', held_by = NULL, hold_expires_at = NULL WHERE seat_id = $1",
-          [seat.id]
-        );
-        seat.status = 'AVAILABLE';
-        seat.hold_expires_at = null;
-      }
-    }
-
-    res.json(result.rows);
+    const result = await db.query(
+      "SELECT s.id AS seat_id, s.row_number, s.seat_number, s.category, " +
+        "       ss.status, ss.hold_expires_at " +
+        "FROM seats s " +
+        "JOIN seat_status ss ON ss.seat_id = s.id " +
+        "WHERE s.showtime_id = $1 " +
+        "ORDER BY s.row_number, s.seat_number",
+      [req.params.id]
+    );
+    res.json(result.rows.map(adaptSeat));
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to fetch seat map" });
+    console.error("/api/showtimes/:id/seats", err);
+    res.status(500).json({ error: "internal_error" });
   }
 });
 
-// ========================
-// HOLD SEAT ENDPOINT (POST /api/seats/hold)
-// ========================
+// =============================================================================
+// HOLD A SEAT  (the critical race-condition path)
+// =============================================================================
 app.post("/api/seats/hold", async (req, res) => {
-  try {
-    const { seatId, userId, phone } = req.body;
+  const { seatId, userId, phone } = req.body || {};
 
-    if (!seatId || !userId || !phone) {
-      return res.status(400).json({ error: "Missing required fields: seatId, userId, phone" });
-    }
-
-    // Get seat info
-    const seatResult = await db.query("SELECT * FROM seats WHERE id = $1", [seatId]);
-    if (seatResult.rows.length === 0) {
-      return res.status(404).json({ error: "Seat not found" });
-    }
-
-    const seat = seatResult.rows[0];
-
-    // Check if seat is available
-    const statusResult = await db.query(
-      "SELECT * FROM seat_status WHERE seat_id = $1",
-      [seatId]
-    );
-
-    const status = statusResult.rows[0];
-    if (status && status.status !== 'AVAILABLE') {
-      return res.status(409).json({ error: "Seat is not available" });
-    }
-
-    // Create booking reference
-    const bookingRef = `bk_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-    // Hold the seat
-    const holdExpiresAt = new Date(Date.now() + HOLD_TTL_SECONDS * 1000);
-
-    if (status) {
-      await db.query(
-        "UPDATE seat_status SET status = 'HELD', held_by = $1, held_at = NOW(), hold_expires_at = $2 WHERE seat_id = $3",
-        [userId, holdExpiresAt, seatId]
-      );
-    } else {
-      await db.query(
-        "INSERT INTO seat_status (seat_id, status, held_by, held_at, hold_expires_at) VALUES ($1, 'HELD', $2, NOW(), $3)",
-        [seatId, userId, holdExpiresAt]
-      );
-    }
-
-    // Create booking record
-    const bookingResult = await db.query(
-      `INSERT INTO bookings (booking_ref, user_id, showtime_id, seat_id, status, payment_status)
-       VALUES ($1, $2, $3, $4, 'PENDING', 'UNPAID')
-       RETURNING *`,
-      [bookingRef, userId, seat.showtime_id, seatId]
-    );
-
-    res.status(200).json({
-      bookingRef,
-      seatId,
-      holdExpiresAt,
-      ttlSeconds: HOLD_TTL_SECONDS
-    });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to hold seat" });
+  if (!seatId || !userId) {
+    return badRequest(res, "seatId and userId are required");
   }
-});
+  if (!isValidPhone(phone)) {
+    return badRequest(res, "phone must be 8-15 digits, optional leading +");
+  }
 
-// ========================
-// INITIATE PAYMENT ENDPOINT
-// ========================
-app.post("/api/payment/charge", async (req, res) => {
   try {
-    const { bookingRef, amount, phone } = req.body;
-
-    if (!bookingRef || !amount) {
-      return res.status(400).json({ error: "Missing required fields" });
-    }
-
-    // Get booking
-    const bookingResult = await db.query(
-      "SELECT * FROM bookings WHERE booking_ref = $1",
-      [bookingRef]
+    // Atomic claim: only succeed if the seat is currently AVAILABLE, OR if
+    // it is HELD but the hold has already expired (stale row). The
+    // RETURNING clause lets us detect losers cleanly via rowCount.
+    const claim = await db.query(
+      "UPDATE seat_status " +
+        "SET status          = 'HELD', " +
+        "    held_by         = $2, " +
+        "    held_at         = NOW(), " +
+        "    hold_expires_at = NOW() + ($3 || ' seconds')::interval, " +
+        "    updated_at      = NOW() " +
+        "WHERE seat_id = $1 " +
+        "  AND ( status = 'AVAILABLE' " +
+        "     OR (status = 'HELD' AND hold_expires_at < NOW()) ) " +
+        "RETURNING seat_id, hold_expires_at",
+      [seatId, userId, String(HOLD_TTL_SECONDS)]
     );
 
-    if (bookingResult.rows.length === 0) {
-      return res.status(404).json({ error: "Booking not found" });
+    if (claim.rowCount === 0) {
+      return res
+        .status(409)
+        .json({ error: "seat_unavailable", message: "Seat is held or sold" });
     }
 
-    // Call gateway for payment
-    const gatewayResponse = await fetch("http://gateway:9000/charge", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Idempotency-Key": bookingRef
-      },
-      body: JSON.stringify({
-        amount,
-        currency: "BDT",
-        booking_ref: bookingRef,
-        callback_url: "http://backend:3000/webhooks/payment"
-      })
-    });
+    const bookingRef =
+      "bk_" + crypto.randomBytes(6).toString("hex");
 
-    const paymentData = await gatewayResponse.json();
-
-    // Store payment record
     await db.query(
-      `INSERT INTO payments (payment_id, booking_ref, amount, currency, status)
-       VALUES ($1, $2, $3, 'BDT', 'PENDING')`,
-      [paymentData.payment_id, bookingRef, amount]
+      "INSERT INTO bookings " +
+        "(booking_ref, seat_id, user_id, phone, status, payment_status) " +
+        "VALUES ($1, $2, $3, $4, 'PENDING', 'UNPAID')",
+      [bookingRef, seatId, userId, phone]
     );
 
-    // Respond immediately (don't wait for callback)
-    res.status(202).json({
-      paymentId: paymentData.payment_id,
-      status: "PENDING",
-      bookingRef
+    res.json({
+      bookingRef: bookingRef,
+      booking_ref: bookingRef,
+      seatId: seatId,
+      expiresAt: claim.rows[0].hold_expires_at,
+      ttlSeconds: HOLD_TTL_SECONDS,
     });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to initiate payment" });
+    console.error("/api/seats/hold", err);
+    res.status(500).json({ error: "internal_error" });
   }
 });
 
-// ========================
-// PAYMENT WEBHOOK ENDPOINT
-// ========================
-app.post("/webhooks/payment", async (req, res) => {
+// =============================================================================
+// PAYMENT — initiate (mock gateway)
+// =============================================================================
+app.post("/api/payment/charge", async (req, res) => {
+  const { booking_ref, bookingRef, method, phone, idempotency_key, idempotencyKey } = req.body || {};
+  const ref = booking_ref || bookingRef;
+  const idem = idempotency_key || idempotencyKey;
+
+  if (!ref || !BOOKING_REF_RE.test(ref)) {
+    return badRequest(res, "booking_ref is required and must match bk_[A-Za-z0-9_]+");
+  }
+  if (!isValidPhone(phone)) {
+    return badRequest(res, "phone must be 8-15 digits, optional leading +");
+  }
+  if (!idem || typeof idem !== "string") {
+    return badRequest(res, "idempotency_key is required");
+  }
+
   try {
-    // Verify signature
-    const signature = req.get("X-Signature");
-    const rawBody = req.rawBody || JSON.stringify(req.body);
+    // Idempotency: same key + same booking → same payment_id
+    const existing = await db.query(
+      "SELECT payment_id, status FROM payments " +
+        "WHERE booking_ref = $1 AND idempotency_key = $2",
+      [ref, idem]
+    );
+    if (existing.rows.length > 0) {
+      const p = existing.rows[0];
+      return res.json({
+        paymentId: p.payment_id,
+        payment_id: p.payment_id,
+        status: p.status,
+        gatewayUrl: "/mock-gateway.html?payment_id=" + p.payment_id,
+        gateway_url: "/mock-gateway.html?payment_id=" + p.payment_id,
+        replayed: true,
+      });
+    }
+
+    const bookingRes = await db.query(
+      "SELECT seat_id, status FROM bookings WHERE booking_ref = $1",
+      [ref]
+    );
+    if (bookingRes.rows.length === 0) {
+      return res.status(404).json({ error: "booking_not_found" });
+    }
+    const booking = bookingRes.rows[0];
+    if (booking.status !== "PENDING") {
+      return res
+        .status(409)
+        .json({ error: "booking_not_pending", message: "booking is " + booking.status });
+    }
+
+    const paymentId = "pay_" + crypto.randomBytes(6).toString("hex");
+    await db.query(
+      "INSERT INTO payments (payment_id, booking_ref, method, phone, status, idempotency_key) " +
+        "VALUES ($1, $2, $3, $4, 'PENDING', $5)",
+      [paymentId, ref, method || "bkash", phone, idem]
+    );
+
+    res.json({
+      paymentId: paymentId,
+      payment_id: paymentId,
+      status: "PENDING",
+      gatewayUrl: "/mock-gateway.html?payment_id=" + paymentId,
+      gateway_url: "/mock-gateway.html?payment_id=" + paymentId,
+    });
+  } catch (err) {
+    console.error("/api/payment/charge", err);
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+// =============================================================================
+// PAYMENT — webhook (called by the mock gateway page in the browser)
+// =============================================================================
+//
+// The gateway must sign the body with HMAC-SHA256(secret, payment_id:status).
+// We compute the expected signature and compare with timingSafeEqual so a
+// tampered status (e.g. FAILED flipped to SUCCESS) is rejected.
+//
+app.post(
+  "/api/payment/webhook",
+  express.raw({ type: "application/json" }),
+  async (req, res) => {
+    let payload;
+    try {
+      payload = JSON.parse(req.body.toString("utf8"));
+    } catch {
+      return res.status(400).json({ error: "invalid_json" });
+    }
+    const { payment_id, status, signature } = payload || {};
+    if (!payment_id || !status || !signature) {
+      return badRequest(res, "payment_id, status and signature are required");
+    }
+
     const expected = crypto
       .createHmac("sha256", GATEWAY_SECRET)
-      .update(rawBody)
+      .update(payment_id + ":" + status)
       .digest("hex");
 
-    if (signature && signature !== expected) {
-      console.warn("Invalid signature received");
-      return res.status(401).json({ error: "Invalid signature" });
+    const sigBuf = Buffer.from(String(signature), "hex");
+    const expBuf = Buffer.from(expected, "hex");
+    if (
+      sigBuf.length !== expBuf.length ||
+      !crypto.timingSafeEqual(sigBuf, expBuf)
+    ) {
+      return res.status(401).json({ error: "bad_signature" });
     }
 
-    const { event_id, payment_id, booking_ref, status, amount } = req.body;
+    try {
+      // Single transaction: payment row -> booking row -> seat row.
+      const client = await db.pool.connect();
+      try {
+        await client.query("BEGIN");
 
-    // Check for duplicate
-    const existingEvent = await db.query(
-      "SELECT * FROM processed_events WHERE event_id = $1",
-      [event_id]
-    );
-
-    if (existingEvent.rows.length > 0) {
-      // Duplicate callback - return 200 but don't process
-      console.log(`Duplicate event received: ${event_id}`);
-      return res.status(200).json({ ok: true });
-    }
-
-    // Record event as processed
-    await db.query(
-      "INSERT INTO processed_events (event_id, event_type, payment_id, booking_ref, status) VALUES ($1, 'PAYMENT', $2, $3, $4)",
-      [event_id, payment_id, booking_ref, status]
-    );
-
-    if (status === "SUCCEEDED") {
-      // Update payment status
-      await db.query(
-        "UPDATE payments SET status = 'SUCCEEDED', updated_at = NOW() WHERE payment_id = $1",
-        [payment_id]
-      );
-
-      // Confirm booking
-      await db.query(
-        "UPDATE bookings SET status = 'CONFIRMED', payment_status = 'PAID', confirmed_at = NOW() WHERE booking_ref = $1",
-        [booking_ref]
-      );
-
-      // Mark seat as booked
-      const bookingResult = await db.query(
-        "SELECT seat_id FROM bookings WHERE booking_ref = $1",
-        [booking_ref]
-      );
-
-      if (bookingResult.rows.length > 0) {
-        await db.query(
-          "UPDATE seat_status SET status = 'BOOKED' WHERE seat_id = $1",
-          [bookingResult.rows[0].seat_id]
+        const payRes = await client.query(
+          "UPDATE payments " +
+            "SET status = $2, updated_at = NOW() " +
+            "WHERE payment_id = $1 " +
+            "RETURNING booking_ref, status AS previous_status",
+          [payment_id, status]
         );
-      }
-    } else if (status === "FAILED") {
-      // Update payment status
-      await db.query(
-        "UPDATE payments SET status = 'FAILED', updated_at = NOW() WHERE payment_id = $1",
-        [payment_id]
-      );
 
-      // Release hold
-      const bookingResult = await db.query(
-        "SELECT seat_id FROM bookings WHERE booking_ref = $1",
-        [booking_ref]
-      );
+        if (payRes.rowCount === 0) {
+          await client.query("ROLLBACK");
+          return res.status(404).json({ error: "payment_not_found" });
+        }
 
-      if (bookingResult.rows.length > 0) {
-        await db.query(
-          "UPDATE seat_status SET status = 'AVAILABLE', held_by = NULL, hold_expires_at = NULL WHERE seat_id = $1",
-          [bookingResult.rows[0].seat_id]
-        );
+        // Idempotency: a re-delivered webhook that has already applied the
+        // final state should not trigger a second seat-sale.
+        if (payRes.rows[0].previous_status !== "PENDING") {
+          await client.query("COMMIT");
+          return res.json({ ok: true, replayed: true });
+        }
+
+        const bookingRef = payRes.rows[0].booking_ref;
+        if (status === "SUCCESS") {
+          await client.query(
+            "UPDATE bookings SET status = 'CONFIRMED', payment_status = 'PAID' WHERE booking_ref = $1",
+            [bookingRef]
+          );
+          await client.query(
+            "UPDATE seat_status " +
+              "SET status = 'SOLD', hold_expires_at = NULL, updated_at = NOW() " +
+              "WHERE seat_id = (SELECT seat_id FROM bookings WHERE booking_ref = $1) " +
+              "  AND status = 'HELD'",
+            [bookingRef]
+          );
+        } else {
+          await client.query(
+            "UPDATE bookings SET status = 'CANCELLED', payment_status = 'FAILED' WHERE booking_ref = $1",
+            [bookingRef]
+          );
+          await client.query(
+            "UPDATE seat_status " +
+              "SET status = 'AVAILABLE', held_by = NULL, held_at = NULL, " +
+              "    hold_expires_at = NULL, updated_at = NOW() " +
+              "WHERE seat_id = (SELECT seat_id FROM bookings WHERE booking_ref = $1) " +
+              "  AND status = 'HELD'",
+            [bookingRef]
+          );
+        }
+
+        await client.query("COMMIT");
+        res.json({ ok: true });
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
       }
+    } catch (err) {
+      console.error("/api/payment/webhook", err);
+      res.status(500).json({ error: "internal_error" });
     }
-
-    // Always return 200
-    res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error("Webhook error:", err);
-    res.status(200).json({ ok: true }); // Still return 200 to prevent retries
   }
-});
+);
 
-// ========================
-// OTP SEND ENDPOINT
-// ========================
+// =============================================================================
+// OTP
+// =============================================================================
 app.post("/api/otp/send", async (req, res) => {
+  const { phone } = req.body || {};
+  if (!isValidPhone(phone)) {
+    return badRequest(res, "phone must be 8-15 digits, optional leading +");
+  }
   try {
-    const { phone, bookingRef } = req.body;
-
-    if (!phone || !bookingRef) {
-      return res.status(400).json({ error: "Missing required fields" });
-    }
-
-    // Send OTP via gateway
-    await fetch("http://gateway:9000/otp/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        phone,
-        ref: bookingRef,
-        callback_url: "http://backend:3000/webhooks/otp"
-      })
-    });
-
-    // Create OTP record
+    const code = String(Math.floor(100000 + Math.random() * 900000));
     await db.query(
-      "INSERT INTO otps (ref, phone, status) VALUES ($1, $2, 'PENDING') ON CONFLICT (ref) DO UPDATE SET status = 'PENDING'",
-      [bookingRef, phone]
+      "INSERT INTO otp_codes (phone, code, expires_at) VALUES ($1, $2, NOW() + INTERVAL '5 minutes')",
+      [phone, code]
     );
-
-    res.status(202).json({ message: "OTP sent", ref: bookingRef });
+    // In production this would SMS the code. For the demo we echo it so the
+    // mock-gateway page can autofill it. Disable by setting OTP_DEMO_ECHO=0.
+    const demo = process.env.OTP_DEMO_ECHO !== "0";
+    res.json({ ok: true, demoCode: demo ? code : undefined, demo_code: demo ? code : undefined });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to send OTP" });
+    console.error("/api/otp/send", err);
+    res.status(500).json({ error: "internal_error" });
   }
 });
 
-// ========================
-// OTP VERIFY ENDPOINT
-// ========================
 app.post("/api/otp/verify", async (req, res) => {
-  try {
-    const { bookingRef, code } = req.body;
-
-    if (!bookingRef || !code) {
-      return res.status(400).json({ error: "Missing required fields" });
-    }
-
-    // Verify with gateway
-    const response = await fetch("http://gateway:9000/otp/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ref: bookingRef,
-        code
-      })
-    });
-
-    const result = await response.json();
-
-    if (result.verified) {
-      await db.query(
-        "UPDATE otps SET status = 'VERIFIED', verified_at = NOW() WHERE ref = $1",
-        [bookingRef]
-      );
-      res.status(200).json({ verified: true });
-    } else {
-      res.status(400).json({ verified: false, error: "Invalid OTP" });
-    }
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "OTP verification failed" });
+  const { phone, code } = req.body || {};
+  if (!isValidPhone(phone) || !code) {
+    return badRequest(res, "phone and code are required");
   }
-});
-
-// ========================
-// OTP WEBHOOK ENDPOINT
-// ========================
-app.post("/webhooks/otp", async (req, res) => {
   try {
-    const { ref, code, status } = req.body;
-
-    // Store OTP code
-    await db.query(
-      "UPDATE otps SET code = $1, status = $2 WHERE ref = $3",
-      [code, status === "DELIVERED" ? "PENDING" : status, ref]
-    );
-
-    res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error("OTP Webhook error:", err);
-    res.status(200).json({ ok: true });
-  }
-});
-
-// ========================
-// BOOKING STATUS ENDPOINT
-// ========================
-app.get("/api/bookings/:bookingRef", async (req, res) => {
-  try {
-    const { bookingRef } = req.params;
-
     const result = await db.query(
-      `SELECT b.*, s.row_number, s.seat_number, m.title as movie_title,
-              sh.show_date, sh.show_time, p.payment_id, p.status as payment_status
-       FROM bookings b
-       JOIN seats s ON b.seat_id = s.id
-       JOIN showtimes sh ON b.showtime_id = sh.id
-       JOIN movies m ON sh.movie_id = m.id
-       LEFT JOIN payments p ON b.booking_ref = p.booking_ref
-       WHERE b.booking_ref = $1`,
-      [bookingRef]
+      "SELECT id FROM otp_codes " +
+        "WHERE phone = $1 AND code = $2 " +
+        "  AND consumed_at IS NULL " +
+        "  AND expires_at > NOW() " +
+        "ORDER BY id DESC LIMIT 1",
+      [phone, code]
     );
-
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: "Booking not found" });
+      return res.status(401).json({ error: "invalid_or_expired" });
     }
-
-    res.json(result.rows[0]);
+    await db.query("UPDATE otp_codes SET consumed_at = NOW() WHERE id = $1", [
+      result.rows[0].id,
+    ]);
+    res.json({ ok: true });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Failed to fetch booking" });
+    console.error("/api/otp/verify", err);
+    res.status(500).json({ error: "internal_error" });
   }
 });
 
-// ========================
-// START SERVER
-// ========================
+// =============================================================================
+// BOOKING STATUS (used by the frontend to poll after payment)
+// =============================================================================
+app.get("/api/bookings/:ref", async (req, res) => {
+  if (!BOOKING_REF_RE.test(req.params.ref)) {
+    return badRequest(res, "invalid booking_ref");
+  }
+  try {
+    const result = await db.query(
+      "SELECT b.booking_ref, b.status, b.payment_status, b.phone, b.created_at, b.updated_at, " +
+        "       s.showtime_id, s.row_number, s.seat_number, " +
+        "       m.title AS movie_title, t.name AS theatre_name, " +
+        "       st.show_date, st.show_time " +
+        "FROM bookings b " +
+        "JOIN seats     s  ON s.id  = b.seat_id " +
+        "JOIN showtimes st ON st.id = s.showtime_id " +
+        "JOIN movies    m  ON m.id  = st.movie_id " +
+        "JOIN theatres  t  ON t.id  = st.theatre_id " +
+        "WHERE b.booking_ref = $1",
+      [req.params.ref]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "not_found" });
+    }
+    res.json(adaptBooking(result.rows[0]));
+  } catch (err) {
+    console.error("/api/bookings/:ref", err);
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
+// =============================================================================
+// FRONTEND STATIC FILES  (must come AFTER all /api routes)
+// =============================================================================
+const FRONTEND_DIR =
+  process.env.FRONTEND_DIR ||
+  path.join(__dirname, "..", "..", "frontend");
+
+app.use(express.static(FRONTEND_DIR));
+
+// SPA-style fallback: any non-/api GET returns index.html so client-side
+// routes work after a refresh.
+app.get(/^\/(?!api\/|health$|webhooks\/).*/, (_req, res) => {
+  res.sendFile(path.join(FRONTEND_DIR, "index.html"));
+});
+
+// =============================================================================
+// BOOT
+// =============================================================================
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log("[server] listening on http://localhost:" + PORT);
+  // Start the cleanup worker in-process. Disabling with WORKER_DISABLED=1
+  // is useful for unit tests that want to manage their own hold state.
+  if (process.env.WORKER_DISABLED !== "1") {
+    worker.start();
+  }
 });

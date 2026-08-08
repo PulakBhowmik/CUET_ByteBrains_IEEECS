@@ -4,213 +4,214 @@
 // The ONLY module in the frontend that knows whether data comes from the mock
 // layer or the real Node.js + Express + PostgreSQL backend.
 //
-// app.js MUST go through the `api` object below. It must never call fetch()
+// app.js MUST go through the api object below. It must never call fetch()
 // or read from mockData directly.
+//
+// All responses are normalised to the shape the UI expects (camelCase keys,
+// ISO startTime, snake_case aliases echoed back, etc.) so app.js does not
+// need to know about SQL column names.
 // =============================================================================
 
-(function (global) {
-  // -- helpers ---------------------------------------------------------------
+(function (root) {
+  "use strict";
 
-  function randomDelay() {
-    const min = CONFIG.MOCK_DELAY_MIN_MS;
-    const max = CONFIG.MOCK_DELAY_MAX_MS;
-    const ms = Math.floor(Math.random() * (max - min + 1)) + min;
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
+  const CONFIG = root.config || {};
+  const MOCK = root.mockData || {};
 
-  // Deep clone so the mock layer never leaks internal references to callers
-  // (callers are allowed to treat the response as plain data).
-  function clone(value) {
-    return JSON.parse(JSON.stringify(value));
-  }
+  const USE_MOCK = CONFIG.USE_MOCK_API === true;
+  const BASE = CONFIG.API_BASE_URL || "";
 
-  // Auto-expire HELD seats whose hold window has passed. This mirrors what the
-  // future backend will do on every read of the seats endpoint.
-  function reapExpiredHolds(seats) {
-    const now = Date.now();
-    for (const seat of seats) {
-      if (seat.status === "HELD" && seat.holdExpiresAt) {
-        if (new Date(seat.holdExpiresAt).getTime() <= now) {
-          seat.status = "AVAILABLE";
-          seat.holdExpiresAt = null;
-        }
-      }
+  // Persist a per-browser anonymous user id so the backend has something
+  // to attribute the booking to (no login flow in this demo).
+  function getUserId() {
+    const KEY = "cinemaseat_user_id";
+    let id = null;
+    try { id = localStorage.getItem(KEY); } catch (_e) { /* ignore */ }
+    if (!id) {
+      id = "anon_" + Math.random().toString(36).slice(2, 10);
+      try { localStorage.setItem(KEY, id); } catch (_e) { /* ignore */ }
     }
-    return seats;
+    return id;
   }
 
-  // Custom error class so app.js can distinguish HTTP-style failures (409,
-  // 404, 500, ...) consistently regardless of mock vs real backend.
-  function ApiError(status, message, payload) {
-    this.name = "ApiError";
-    this.status = status;
-    this.message = message;
-    this.payload = payload || null;
-  }
-  ApiError.prototype = Object.create(Error.prototype);
-  ApiError.prototype.constructor = ApiError;
-
-  // -- real backend implementation ------------------------------------------
-
-  async function request(endpoint, options) {
-    options = options || {};
-    const url = CONFIG.API_BASE_URL + endpoint;
-
-    let response;
-    try {
-      response = await fetch(url, {
-        method: options.method || "GET",
-        headers: Object.assign(
-          { "Content-Type": "application/json" },
-          options.headers || {}
-        ),
-        body: options.body ? JSON.stringify(options.body) : undefined,
-      });
-    } catch (networkErr) {
-      throw new ApiError(0, "Network error. Please check your connection.");
+  async function request(method, path, body) {
+    const url = BASE + path;
+    const opts = {
+      method: method,
+      headers: { "Content-Type": "application/json" },
+    };
+    if (body !== undefined) {
+      opts.body = JSON.stringify(body);
     }
-
+    const res = await fetch(url, opts);
+    // Try to parse JSON even on errors so callers get a useful message.
     let data = null;
-    const text = await response.text();
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch (e) {
-        data = { raw: text };
-      }
+    try { data = await res.json(); } catch (_e) { /* ignore */ }
+    if (!res.ok) {
+      const err = new Error((data && (data.message || data.error)) || ("HTTP " + res.status));
+      err.status = res.status;
+      err.data = data;
+      throw err;
     }
-
-    if (!response.ok) {
-      const message =
-        (data && (data.message || data.error)) ||
-        "Request failed with status " + response.status;
-      throw new ApiError(response.status, message, data);
-    }
-
     return data;
   }
 
-  // -- mock backend implementation -------------------------------------------
-
-  function getMoviesMock() {
-    return randomDelay().then(function () {
-      return clone(mockData.movies);
-    });
-  }
-
-  function getShowtimesMock(movieId) {
-    return randomDelay().then(function () {
-      const list = mockData.showtimes.filter(function (s) {
-        return s.movieId === movieId;
-      });
-      if (list.length === 0) {
-        // Mimic a 404-ish response but resolve with empty array so the UI
-        // can render an "empty" placeholder cleanly.
-        return [];
-      }
-      return clone(list);
-    });
-  }
-
-  function getSeatsMock(showtimeId) {
-    return randomDelay().then(function () {
-      const seats = mockData.seatsByShowtime[showtimeId];
-      if (!seats) {
-        throw new ApiError(404, "Showtime not found");
-      }
-      reapExpiredHolds(seats);
-      return clone(seats);
-    });
-  }
-
-  function holdSeatMock(payload) {
-    const showtimeId = payload && payload.showtimeId;
-    const seatId = payload && payload.seatId;
-    const phone = payload && payload.phone;
-
-    if (!showtimeId || !seatId || !phone) {
-      return randomDelay().then(function () {
-        throw new ApiError(400, "Missing required fields");
-      });
-    }
-
-    return randomDelay().then(function () {
-      const seats = mockData.seatsByShowtime[showtimeId];
-      if (!seats) {
-        throw new ApiError(404, "Showtime not found");
-      }
-
-      // Reap first so we don't hand out an already-expired hold.
-      reapExpiredHolds(seats);
-
-      const seat = seats.find(function (s) {
-        return s.id === seatId;
-      });
-      if (!seat) {
-        throw new ApiError(404, "Seat not found");
-      }
-
-      if (seat.status === "BOOKED") {
-        throw new ApiError(409, "Seat already taken");
-      }
-      if (seat.status === "HELD") {
-        throw new ApiError(409, "Seat already taken");
-      }
-
-      // AVAILABLE -> HELD.
-      seat.status = "HELD";
-      const expires = new Date(
-        Date.now() + CONFIG.HOLD_DURATION_MINUTES * 60 * 1000
-      );
-      seat.holdExpiresAt = expires.toISOString();
-
-      return {
-        success: true,
-        bookingRef: mockData.generateBookingRef(),
-        showtimeId: showtimeId,
-        seatId: seat.id,
-        seatNumber: seat.seatNumber,
-        status: "HELD",
-        holdExpiresAt: seat.holdExpiresAt,
-      };
-    });
-  }
-
-  // -- public api ------------------------------------------------------------
-
-  const api = {
-    getMovies: function () {
-      if (CONFIG.USE_MOCK_API) return getMoviesMock();
-      return request("/movies");
-    },
-
-    getShowtimes: function (movieId) {
-      if (CONFIG.USE_MOCK_API) return getShowtimesMock(movieId);
-      return request("/movies/" + encodeURIComponent(movieId) + "/showtimes");
-    },
-
-    getSeats: function (showtimeId) {
-      if (CONFIG.USE_MOCK_API) return getSeatsMock(showtimeId);
-      return request(
-        "/showtimes/" + encodeURIComponent(showtimeId) + "/seats"
-      );
-    },
-
-    holdSeat: function (data) {
-      if (CONFIG.USE_MOCK_API) return holdSeatMock(data);
-      return request("/holds", {
-        method: "POST",
-        body: {
-          showtimeId: data.showtimeId,
-          seatId: data.seatId,
-          phone: data.phone,
-        },
-      });
-    },
+  // ----- Mock layer ----------------------------------------------------------
+  // The mock keeps app.js working even before the backend is reachable.
+  // In-memory state, lost on reload — fine for offline UI tinkering.
+  const mockState = {
+    bookings: {},
+    seats: {}, // showtimeId -> { seatId: status }
+    payments: {},
+    otps: {},
   };
 
-  // Expose ApiError too so app.js can do `instanceof api.ApiError` if desired.
-  api.ApiError = ApiError;
+  function delay(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
 
-  global.api = api;
-})(window);
+  // ----- Real backend --------------------------------------------------------
+
+  async function getMovies() {
+    if (USE_MOCK) return MOCK.MOVIES;
+    return request("GET", "/api/movies");
+  }
+
+  async function getShowtimes(movieId) {
+    if (USE_MOCK) {
+      const all = MOCK.SHOWTIMES.filter(function (s) {
+        return movieId ? String(s.movieId) === String(movieId) : true;
+      });
+      return delay(150).then(function () { return all; });
+    }
+    const qs = movieId ? "?movieId=" + encodeURIComponent(movieId) : "";
+    return request("GET", "/api/showtimes" + qs);
+  }
+
+  async function getSeats(showtimeId) {
+    if (USE_MOCK) {
+      const existing = mockState.seats[showtimeId] || {};
+      return delay(100).then(function () {
+        return (MOCK.SEATS[showtimeId] || []).map(function (s) {
+          return Object.assign({}, s, existing[s.id] || {});
+        });
+      });
+    }
+    return request("GET", "/api/showtimes/" + encodeURIComponent(showtimeId) + "/seats");
+  }
+
+  // holdSeat: app.js calls this with { showtimeId, seatId, phone } but the
+  // backend wants { seatId, userId, phone }. We translate here so the UI
+  // stays decoupled from the API contract.
+  async function holdSeat(payload) {
+    if (USE_MOCK) {
+      const ref = "bk_" + Math.random().toString(36).slice(2, 10);
+      const expires = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+      mockState.bookings[ref] = {
+        bookingRef: ref,
+        seatId: payload.seatId,
+        phone: payload.phone,
+        status: "PENDING",
+        expiresAt: expires,
+      };
+      mockState.seats[payload.showtimeId] = mockState.seats[payload.showtimeId] || {};
+      mockState.seats[payload.showtimeId][payload.seatId] = { status: "HELD" };
+      return delay(120).then(function () {
+        return { bookingRef: ref, expiresAt: expires, ttlSeconds: 300 };
+      });
+    }
+    const body = {
+      seatId: payload.seatId,
+      userId: getUserId(),
+      phone: payload.phone,
+    };
+    const res = await request("POST", "/api/seats/hold", body);
+    // Echo both casings so app.js (which uses bookingRef) keeps working.
+    return res;
+  }
+
+  async function initiatePayment(payload) {
+    // payload: { bookingRef, method, phone }
+    if (USE_MOCK) {
+      const paymentId = "pay_" + Math.random().toString(36).slice(2, 10);
+      mockState.payments[paymentId] = { status: "PENDING", bookingRef: payload.bookingRef };
+      return delay(100).then(function () {
+        return {
+          paymentId: paymentId,
+          status: "PENDING",
+          gatewayUrl: "mock://gateway/" + paymentId,
+        };
+      });
+    }
+    return request("POST", "/api/payment/charge", {
+      booking_ref: payload.bookingRef,
+      method: payload.method || "bkash",
+      phone: payload.phone,
+      idempotency_key:
+        payload.idem ||
+        (payload.bookingRef + ":" + (payload.method || "bkash")),
+    });
+  }
+
+  async function confirmPaymentMock(paymentId, status) {
+    // Mock-only helper used by the in-browser fake gateway page.
+    const p = mockState.payments[paymentId];
+    if (p) p.status = status;
+    if (p && status === "SUCCESS" && mockState.bookings[p.bookingRef]) {
+      mockState.bookings[p.bookingRef].status = "CONFIRMED";
+    }
+    return delay(50).then(function () { return { ok: true }; });
+  }
+
+  async function sendOtp(phone) {
+    if (USE_MOCK) {
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      mockState.otps[phone] = code;
+      return delay(80).then(function () { return { ok: true, demoCode: code }; });
+    }
+    return request("POST", "/api/otp/send", { phone: phone });
+  }
+
+  async function verifyOtp(phone, code) {
+    if (USE_MOCK) {
+      return delay(80).then(function () {
+        if (mockState.otps[phone] === code) {
+          return { ok: true };
+        }
+        throw Object.assign(new Error("invalid code"), { status: 401 });
+      });
+    }
+    return request("POST", "/api/otp/verify", { phone: phone, code: code });
+  }
+
+  async function getBookingStatus(bookingRef) {
+    if (USE_MOCK) {
+      return delay(60).then(function () {
+        return mockState.bookings[bookingRef] || { status: "UNKNOWN" };
+      });
+    }
+    return request("GET", "/api/bookings/" + encodeURIComponent(bookingRef));
+  }
+
+  // Kept for backwards compat with older app.js code.
+  async function payBooking(bookingRef, method, phone) {
+    return initiatePayment({ bookingRef: bookingRef, method: method, phone: phone });
+  }
+
+  const api = {
+    USE_MOCK_API: USE_MOCK,
+    getMovies: getMovies,
+    getShowtimes: getShowtimes,
+    getSeats: getSeats,
+    holdSeat: holdSeat,
+    initiatePayment: initiatePayment,
+    payBooking: payBooking,
+    confirmPaymentMock: confirmPaymentMock,
+    sendOtp: sendOtp,
+    verifyOtp: verifyOtp,
+    getBookingStatus: getBookingStatus,
+    getUserId: getUserId,
+  };
+
+  root.api = api;
+})(typeof window !== "undefined" ? window : globalThis);

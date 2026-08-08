@@ -4,6 +4,13 @@ CREATE TABLE IF NOT EXISTS movies (
   title VARCHAR(255) NOT NULL,
   description TEXT,
   release_date DATE,
+  -- demo/display metadata (not strictly required for the booking flow
+  -- but the frontend renders them so we keep them in the schema)
+  genre VARCHAR(64),
+  duration_minutes INTEGER,
+  rating NUMERIC(3, 1),
+  poster_url TEXT,
+  banner_url TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -22,11 +29,14 @@ CREATE TABLE IF NOT EXISTS showtimes (
   theatre_id INTEGER NOT NULL,
   show_date DATE NOT NULL,
   show_time TIME NOT NULL,
-  price DECIMAL(10, 2) NOT NULL,
+  -- demo/display metadata
+  price NUMERIC(10, 2) DEFAULT 350.00,
+  location VARCHAR(120),
+  -- start_time is computed in the API layer to avoid GENERATED column
+  -- immutability issues across PostgreSQL versions.
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (movie_id) REFERENCES movies(id),
-  FOREIGN KEY (theatre_id) REFERENCES theatres(id),
-  UNIQUE(movie_id, theatre_id, show_date, show_time)
+  FOREIGN KEY (theatre_id) REFERENCES theatres(id)
 );
 
 -- Seats Table
@@ -35,6 +45,7 @@ CREATE TABLE IF NOT EXISTS seats (
   showtime_id INTEGER NOT NULL,
   row_number CHAR(1) NOT NULL,
   seat_number INTEGER NOT NULL,
+  category VARCHAR(50), -- Added category for seats
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (showtime_id) REFERENCES showtimes(id) ON DELETE CASCADE,
   UNIQUE(showtime_id, row_number, seat_number)
@@ -58,30 +69,29 @@ CREATE TABLE IF NOT EXISTS bookings (
   id SERIAL PRIMARY KEY,
   booking_ref VARCHAR(50) NOT NULL UNIQUE,
   user_id VARCHAR(255) NOT NULL,
-  showtime_id INTEGER NOT NULL,
+  phone VARCHAR(20),
   seat_id INTEGER NOT NULL,
   status VARCHAR(50) DEFAULT 'PENDING', -- PENDING, CONFIRMED, CANCELLED
-  payment_status VARCHAR(50) DEFAULT 'UNPAID', -- UNPAID, PAID, REFUNDED
+  payment_status VARCHAR(50) DEFAULT 'UNPAID', -- UNPAID, PAID, FAILED, REFUNDED
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   confirmed_at TIMESTAMP,
-  FOREIGN KEY (showtime_id) REFERENCES showtimes(id),
   FOREIGN KEY (seat_id) REFERENCES seats(id)
 );
 
 -- Payments Table
 CREATE TABLE IF NOT EXISTS payments (
   id SERIAL PRIMARY KEY,
-  payment_id VARCHAR(255) NOT NULL UNIQUE,
-  booking_id INTEGER,
-  booking_ref VARCHAR(50),
-  amount DECIMAL(10, 2) NOT NULL,
-  currency VARCHAR(10) DEFAULT 'BDT',
-  status VARCHAR(50) DEFAULT 'PENDING', -- PENDING, SUCCEEDED, FAILED, REFUNDED
-  event_id VARCHAR(255),
+  payment_id VARCHAR(50) NOT NULL UNIQUE,
+  booking_ref VARCHAR(50) NOT NULL,
+  method VARCHAR(50),
+  phone VARCHAR(20),
+  amount NUMERIC(10, 2),
+  status VARCHAR(50) DEFAULT 'PENDING', -- PENDING, SUCCESS, FAILED, REFUNDED
+  idempotency_key VARCHAR(255),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (booking_id) REFERENCES bookings(id),
-  UNIQUE(payment_id)
+  FOREIGN KEY (booking_ref) REFERENCES bookings(booking_ref)
 );
 
 -- OTP Table
