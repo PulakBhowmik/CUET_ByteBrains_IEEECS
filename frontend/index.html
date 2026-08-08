@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="CinemaSeat - Book movie tickets from your favourite theatres."
+    />
+    <title>CinemaSeat - Movie Tickets, Theatres & Showtimes</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- =====================================================================
+         HEADER
+    ====================================================================== -->
+    <header class="site-header" role="banner">
+      <div class="container header-inner">
+        <a href="#" class="brand" aria-label="CinemaSeat home">
+          <span class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+              <path
+                d="M4 7h16M4 12h16M4 17h16"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span class="brand-text">CinemaSeat</span>
+        </a>
+
+        <div class="header-center">
+          <label class="location-selector" for="location">
+            <span class="pin" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none">
+                <path
+                  d="M12 22s7-7.5 7-13a7 7 0 1 0-14 0c0 5.5 7 13 7 13z"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                />
+                <circle
+                  cx="12"
+                  cy="9"
+                  r="2.5"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                />
+              </svg>
+            </span>
+            <select id="location" aria-label="Select your city">
+              <option>Chattogram</option>
+              <option>Dhaka</option>
+              <option>Sylhet</option>
+              <option>Khulna</option>
+              <option>Rajshahi</option>
+            </select>
+          </label>
+        </div>
+
+        <nav class="header-right" aria-label="Primary">
+          <button class="btn btn-ghost" id="myBookingsBtn" type="button">
+            My Bookings
+          </button>
+          <button
+            class="icon-btn"
+            id="profileBtn"
+            type="button"
+            aria-label="Open profile"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <circle
+                cx="12"
+                cy="8"
+                r="4"
+                stroke="currentColor"
+                stroke-width="1.8"
+              />
+              <path
+                d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- =====================================================================
+           HERO
+      ====================================================================== -->
+      <section class="hero" aria-label="Featured movie">
+        <div class="hero-bg" id="heroBg" aria-hidden="true"></div>
+        <div class="hero-gradient" aria-hidden="true"></div>
+        <div class="container hero-inner">
+          <div class="hero-content">
+            <span class="badge">Now Showing</span>
+            <h1 class="hero-title" id="heroTitle">Loading featured movie...</h1>
+            <p class="hero-meta" id="heroMeta"></p>
+            <p class="hero-desc" id="heroDesc"></p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" id="heroBookBtn" type="button">
+                Book Tickets
+              </button>
+              <button class="btn btn-outline" id="heroDetailsBtn" type="button">
+                View Showtimes
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           NOW SHOWING
+      ====================================================================== -->
+      <section class="section" id="nowShowingSection" aria-labelledby="nowShowingTitle">
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title" id="nowShowingTitle">Now Showing</h2>
+            <p class="section-sub">Pick a movie to see showtimes near you.</p>
+          </div>
+
+          <div class="movie-grid" id="movieGrid" role="list">
+            <!-- movie cards injected here -->
+          </div>
+
+          <div class="empty-state" id="moviesEmpty" hidden>
+            <p>No movies are currently showing.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SHOWTIMES
+      ====================================================================== -->
+      <section
+        class="section section-alt"
+        id="showtimesSection"
+        aria-labelledby="showtimesTitle"
+      >
+        <div class="container">
+          <div class="section-head">
+            <h2 class="section-title" id="showtimesTitle">Showtimes</h2>
+            <p class="section-sub" id="showtimesSub">
+              Select a movie first to see showtimes.
+            </p>
+          </div>
+
+          <div class="showtimes-list" id="showtimesList" role="list">
+            <!-- showtime groups injected here -->
+          </div>
+
+          <div class="empty-state" id="showtimesEmpty" hidden>
+            <p>No showtimes available for this movie.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           SEAT BOOKING
+      ====================================================================== -->
+      <section
+        class="section"
+        id="seatSection"
+        aria-labelledby="seatSectionTitle"
+        hidden
+      >
+        <div class="container">
+          <div class="section-head">
+            <button class="btn btn-ghost" id="backToShowtimes" type="button">
+              <span aria-hidden="true">&larr;</span> Back to showtimes
+            </button>
+          </div>
+
+          <div class="seat-layout">
+            <div class="seat-main">
+              <div class="seat-header">
+                <h2 class="section-title" id="seatSectionTitle">
+                  Select Your Seat
+                </h2>
+                <p class="section-sub" id="seatSubtitle"></p>
+              </div>
+
+              <div class="screen-indicator" aria-hidden="true">
+                <div class="screen-bar"></div>
+                <span>SCREEN THIS WAY</span>
+              </div>
+
+              <div class="seat-map" id="seatMap" role="grid" aria-label="Seat map">
+                <!-- seats injected here -->
+              </div>
+
+              <div class="seat-legend" aria-label="Seat legend">
+                <div class="legend-item">
+                  <span class="legend-swatch swatch-available"></span> Available
+                </div>
+                <div class="legend-item">
+                  <span class="legend-swatch swatch-selected"></span> Selected
+                </div>
+                <div class="legend-item">
+                  <span class="legend-swatch swatch-held"></span> Held
+                </div>
+                <div class="legend-item">
+                  <span class="legend-swatch swatch-booked"></span> Booked
+                </div>
+              </div>
+
+              <div class="seat-error" id="seatError" hidden></div>
+            </div>
+
+            <!-- Booking summary -->
+            <aside class="seat-summary" id="bookingSummary" aria-label="Booking summary">
+              <h3 class="summary-title">Booking Summary</h3>
+              <ul class="summary-list">
+                <li><span>Movie</span><strong id="sumMovie">-</strong></li>
+                <li><span>Theatre</span><strong id="sumTheatre">-</strong></li>
+                <li><span>Date</span><strong id="sumDate">-</strong></li>
+                <li><span>Showtime</span><strong id="sumShowtime">-</strong></li>
+                <li><span>Seat</span><strong id="sumSeat">-</strong></li>
+              </ul>
+              <hr class="summary-divider" />
+              <ul class="summary-list">
+                <li><span>Ticket Price</span><strong id="sumTicket">৳0</strong></li>
+                <li><span>Service Fee</span><strong id="sumFee">৳0</strong></li>
+              </ul>
+              <hr class="summary-divider" />
+              <div class="summary-total">
+                <span>Total</span>
+                <strong id="sumTotal">৳0</strong>
+              </div>
+              <button
+                class="btn btn-primary btn-block"
+                id="holdSeatBtn"
+                type="button"
+                disabled
+              >
+                Hold Seat
+              </button>
+              <p class="summary-hint" id="summaryHint">
+                Please select an available seat to continue.
+              </p>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================================
+           HOLD COUNTDOWN BANNER
+      ====================================================================== -->
+      <div class="countdown-banner" id="countdownBanner" hidden role="status">
+        <div class="container countdown-inner">
+          <span>Seat held for <strong id="countdownText">00:00</strong></span>
+          <span class="countdown-ref" id="countdownRef"></span>
+        </div>
+      </div>
+    </main>
+
+    <!-- =====================================================================
+         HOLD MODAL
+    ====================================================================== -->
+    <div
+      class="modal-overlay"
+      id="holdModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="holdModalTitle"
+      hidden
+    >
+      <div class="modal">
+        <button
+          class="modal-close"
+          id="holdModalClose"
+          type="button"
+          aria-label="Close"
+        >
+          &times;
+        </button>
+        <h3 class="modal-title" id="holdModalTitle">Confirm Hold</h3>
+        <p class="modal-sub">
+          We'll hold this seat for 5 minutes while you complete your booking.
+        </p>
+
+        <div class="modal-summary">
+          <div>
+            <span>Seat</span>
+            <strong id="modalSeat">-</strong>
+          </div>
+          <div>
+            <span>Ticket</span>
+            <strong id="modalTicket">৳0</strong>
+          </div>
+          <div>
+            <span>Total</span>
+            <strong id="modalTotal">৳0</strong>
+          </div>
+        </div>
+
+        <form id="holdForm" novalidate>
+          <label for="phoneInput" class="form-label">Phone Number</label>
+          <input
+            type="tel"
+            id="phoneInput"
+            class="form-input"
+            placeholder="01XXXXXXXXX"
+            autocomplete="tel"
+            inputmode="numeric"
+            maxlength="14"
+          />
+          <p class="form-error" id="phoneError" hidden></p>
+
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="btn btn-ghost"
+              id="holdCancelBtn"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              id="holdConfirmBtn"
+            >
+              Confirm Hold
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         SUCCESS MODAL
+    ====================================================================== -->
+    <div
+      class="modal-overlay"
+      id="successModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="successModalTitle"
+      hidden
+    >
+      <div class="modal modal-success">
+        <div class="success-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none">
+            <path
+              d="M5 12.5l4.5 4.5L19 7"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+        <h3 class="modal-title" id="successModalTitle">Seat Held Successfully</h3>
+        <p class="modal-sub">
+          Your seat is locked in. Please complete payment before the timer expires.
+        </p>
+
+        <ul class="success-list">
+          <li><span>Booking Ref</span><strong id="successRef">-</strong></li>
+          <li><span>Movie</span><strong id="successMovie">-</strong></li>
+          <li><span>Showtime</span><strong id="successShowtime">-</strong></li>
+          <li><span>Seat</span><strong id="successSeat">-</strong></li>
+          <li>
+            <span>Hold Expires In</span>
+            <strong id="successCountdown">05:00</strong>
+          </li>
+        </ul>
+
+        <div class="modal-actions">
+          <button class="btn btn-primary btn-block" id="successContinueBtn" type="button">
+            Continue
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         TOAST
+    ====================================================================== -->
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p>&copy; 2026 CinemaSeat. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <!-- =====================================================================
+         SCRIPTS — ORDER MATTERS
+         1. config    : global CONFIG
+         2. mockData  : used only by apiService when in mock mode
+         3. apiService: defines window.api
+         4. app       : UI/state, talks only to api
+    ====================================================================== -->
+    <script src="js/config.js"></script>
+    <script src="js/mockData.js"></script>
+    <script src="js/apiService.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
