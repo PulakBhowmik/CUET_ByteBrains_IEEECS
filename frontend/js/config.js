@@ -4,7 +4,7 @@
 
 const CONFIG = {
   API_BASE_URL: "http://localhost:3000/api",
-  USE_MOCK_API: true,
+  USE_MOCK_API: false,
   // Realistic artificial network latency when using the mock layer.
   MOCK_DELAY_MIN_MS: 300,
   MOCK_DELAY_MAX_MS: 700,
