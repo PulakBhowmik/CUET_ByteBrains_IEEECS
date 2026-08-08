@@ -67,10 +67,11 @@ async function pickSeat() {
 
 async function tryHold(i) {
   const t0 = Date.now();
-  const res = await fetch(TARGET + "/api/seats/hold", {
+  const res = await fetch(TARGET + "/api/holds", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      showtimeId: SHOWTIME_ID,
       seatId: SEAT_ID,
       userId: "racer_" + i,
       phone: "+8801712" + String(100000 + i).slice(-6),
@@ -83,9 +84,9 @@ async function tryHold(i) {
 }
 
 function summarize(results) {
-  const winners = results.filter(function (r) { return r.status === 200; });
+  const winners = results.filter(function (r) { return r.status === 200 || r.status === 201; });
   const losers  = results.filter(function (r) { return r.status === 409; });
-  const other   = results.filter(function (r) { return r.status !== 200 && r.status !== 409; });
+  const other   = results.filter(function (r) { return r.status !== 200 && r.status !== 201 && r.status !== 409; });
   return { winners: winners, losers: losers, other: other };
 }
 
@@ -102,7 +103,7 @@ function summarize(results) {
   log(bold("==> picking an AVAILABLE seat"));
   await pickSeat();
 
-  log(bold("==> firing " + N + " concurrent POST /api/seats/hold for seat " + SEAT_ID));
+  log(bold("==> firing " + N + " concurrent POST /api/holds for seat " + SEAT_ID + " on showtime " + SHOWTIME_ID));
   const t0 = Date.now();
   const results = await Promise.all(
     Array.from({ length: N }, function (_, i) { return tryHold(i); })

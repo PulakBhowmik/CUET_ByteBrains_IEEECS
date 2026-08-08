@@ -121,13 +121,22 @@
       });
     }
     const body = {
+      showtimeId: payload.showtimeId,
       seatId: payload.seatId,
-      userId: getUserId(),
       phone: payload.phone,
+      userId: getUserId(),
     };
-    const res = await request("POST", "/api/seats/hold", body);
-    // Echo both casings so app.js (which uses bookingRef) keeps working.
-    return res;
+    const res = await request("POST", "/api/holds", body);
+    // Backend returns { bookingRef, holdExpiresAt, status, ... }. Surface a
+    // canonical shape the rest of app.js can rely on.
+    return {
+      bookingRef: res.bookingRef || res.booking_ref,
+      seatId: res.seatId || payload.seatId,
+      seatNumber: res.seatNumber,
+      holdExpiresAt: res.holdExpiresAt || res.expiresAt,
+      ttlSeconds: 300,
+      status: res.status || "HELD",
+    };
   }
 
   async function initiatePayment(payload) {
@@ -143,13 +152,10 @@
         };
       });
     }
-    return request("POST", "/api/payment/charge", {
-      booking_ref: payload.bookingRef,
+    return request("POST", "/api/payments", {
+      bookingRef: payload.bookingRef,
       method: payload.method || "bkash",
       phone: payload.phone,
-      idempotency_key:
-        payload.idem ||
-        (payload.bookingRef + ":" + (payload.method || "bkash")),
     });
   }
 

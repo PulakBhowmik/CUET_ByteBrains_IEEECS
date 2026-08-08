@@ -47,73 +47,73 @@ INSERT INTO showtimes (movie_id, theatre_id, show_date, show_time, price, locati
 (3, 3, '2026-08-11', '19:00:00', 550.00, 'Dhaka')       -- Dark Knight at Star Cineplex
 ON CONFLICT DO NOTHING;
 
--- Insert Seats for each showtime (15 rows x 10 seats = 150 seats per show)
--- Showtime 1 (Spider-Man at CUET Cinema)
+-- Insert Seats for each showtime (8 rows x 12 seats = 96 seats per show)
+-- Showtime 1 (Avengers at CUET Cinema)
 DO $$
 DECLARE
   showtime_id INT := 1;
   row_char CHAR(1);
   seat_num INT;
 BEGIN
-  FOR row_char IN SELECT unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'])
+  FOR row_char IN SELECT unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
   LOOP
-    FOR seat_num IN 1..10
+    FOR seat_num IN 1..12
     LOOP
-      INSERT INTO seats (showtime_id, row_number, seat_number) 
+      INSERT INTO seats (showtime_id, row_number, seat_number)
       VALUES (showtime_id, row_char, seat_num)
       ON CONFLICT DO NOTHING;
     END LOOP;
   END LOOP;
 END $$;
 
--- Showtime 2 (Spider-Man at City Center)
+-- Showtime 2 (Avengers at City Center)
 DO $$
 DECLARE
   showtime_id INT := 2;
   row_char CHAR(1);
   seat_num INT;
 BEGIN
-  FOR row_char IN SELECT unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'])
+  FOR row_char IN SELECT unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
   LOOP
-    FOR seat_num IN 1..10
+    FOR seat_num IN 1..12
     LOOP
-      INSERT INTO seats (showtime_id, row_number, seat_number) 
+      INSERT INTO seats (showtime_id, row_number, seat_num)
       VALUES (showtime_id, row_char, seat_num)
       ON CONFLICT DO NOTHING;
     END LOOP;
   END LOOP;
 END $$;
 
--- Showtime 3 (Inception at CUET Cinema)
+-- Showtime 3 (Dune at CUET Cinema)
 DO $$
 DECLARE
   showtime_id INT := 3;
   row_char CHAR(1);
   seat_num INT;
 BEGIN
-  FOR row_char IN SELECT unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'])
+  FOR row_char IN SELECT unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
   LOOP
-    FOR seat_num IN 1..10
+    FOR seat_num IN 1..12
     LOOP
-      INSERT INTO seats (showtime_id, row_number, seat_number) 
+      INSERT INTO seats (showtime_id, row_number, seat_number)
       VALUES (showtime_id, row_char, seat_num)
       ON CONFLICT DO NOTHING;
     END LOOP;
   END LOOP;
 END $$;
 
--- Showtime 4 (Dark Knight at Star Cineplex)
+-- Showtime 4 (The Batman at Star Cineplex)
 DO $$
 DECLARE
   showtime_id INT := 4;
   row_char CHAR(1);
   seat_num INT;
 BEGIN
-  FOR row_char IN SELECT unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'])
+  FOR row_char IN SELECT unnest(ARRAY['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])
   LOOP
-    FOR seat_num IN 1..10
+    FOR seat_num IN 1..12
     LOOP
-      INSERT INTO seats (showtime_id, row_number, seat_number) 
+      INSERT INTO seats (showtime_id, row_number, seat_number)
       VALUES (showtime_id, row_char, seat_num)
       ON CONFLICT DO NOTHING;
     END LOOP;
