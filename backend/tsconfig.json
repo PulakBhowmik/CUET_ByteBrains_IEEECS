@@ -1,0 +1,15 @@
+{
+  // The backend is pure JS — provide a tsconfig purely so the language
+  // server doesn't drift into node_modules and report 18 phantom errors.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "moduleResolution": "node",
+    "target": "ES2022",
+    "module": "CommonJS"
+  },
+  "include": ["src/**/*.js", "tests/**/*.js"],
+  "exclude": ["node_modules"]
+}
