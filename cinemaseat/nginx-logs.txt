@@ -1,0 +1,157 @@
+﻿172.19.0.1 - - [08/Aug/2026:10:40:18 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+docker : 2026/08/08 10:40:18 [error] 22#22: *767 connect() failed (111: 
+Connection refused) while connecting to upstream, client: 172.19.0.1, server: 
+, request: "GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+At D:\Hackathon\cinemaseat\logs.ps1:1 char:1
++ docker logs cinemaseat-nginx-1 --tail 50 2>&1 | Out-File -FilePath d: ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026/08/08 10:4...ocalhost:5173/" 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+172.19.0.1 - - [08/Aug/2026:10:40:20 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:40:22 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:40:24 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:40:26 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:40:20 [error] 22#22: *769 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:28 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:40:22 [error] 22#22: *771 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:24 [error] 22#22: *773 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:26 [error] 22#22: *775 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:28 [error] 22#22: *777 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:30 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:40:30 [error] 22#22: *779 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:32 [error] 22#22: *781 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:32 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:40:34 [error] 22#22: *783 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:34 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:40:42 [error] 22#22: *785 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:42 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:40:43 [error] 22#22: *787 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:43 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:40:44 [error] 22#22: *789 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:44 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:40:46 [error] 22#22: *791 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:48 [error] 22#22: *793 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:50 [error] 22#22: *795 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:53 [error] 22#22: *797 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:55 [error] 22#22: *799 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:56 [error] 22#22: *801 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:40:58 [error] 22#22: *803 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:41:00 [error] 22#22: *805 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:41:02 [error] 22#22: *807 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:46 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:41:15 [error] 22#22: *809 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:42:14 [error] 22#22: *811 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+2026/08/08 10:43:14 [error] 22#22: *813 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:48 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:40:50 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:40:53 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:40:55 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:40:56 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+2026/08/08 10:44:32 [error] 22#22: *815 connect() failed (111: Connection 
+refused) while connecting to upstream, client: 172.19.0.1, server: , request: 
+"GET /api/shows/1/seats HTTP/1.1", upstream: 
+"http://172.19.0.4:3002/shows/1/seats", host: "localhost:8090", referrer: 
+"http://localhost:5173/"
+172.19.0.1 - - [08/Aug/2026:10:40:58 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:41:00 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:41:02 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:41:15 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:42:14 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:43:14 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+172.19.0.1 - - [08/Aug/2026:10:44:32 +0000] "GET /api/shows/1/seats HTTP/1.1" 502 559 "http://localhost:5173/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"

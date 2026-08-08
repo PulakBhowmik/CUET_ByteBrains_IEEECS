@@ -1,0 +1,7 @@
+﻿--- checkout ---
+
+> checkout-service@1.0.0 start
+> node src/server.js
+
+Γùç injected env (0) from .env // tip: Γîÿ multiple files { path: ['.env.local', '.env'] }
+Checkout Service running on 3003

@@ -1,0 +1,14 @@
+html,
+body,
+#root {
+	min-height: 100%;
+	margin: 0;
+}
+
+body {
+	overflow-x: hidden;
+}
+
+#root {
+	min-height: 100vh;
+}

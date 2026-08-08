@@ -1,0 +1,7 @@
+﻿--- worker ---
+
+> checkout-service@1.0.0 worker
+> node src/worker.js
+
+Γùç injected env (0) from .env // tip: Γîÿ custom filepath { path: '/custom/path/.env' }
+Checkout worker running

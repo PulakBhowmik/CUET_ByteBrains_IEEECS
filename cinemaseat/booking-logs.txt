@@ -1,0 +1,7 @@
+﻿--- booking ---
+
+> booking-service@1.0.0 start
+> node src/server.js
+
+Γùç injected env (0) from .env // tip: Γîü auth for agents [www.vestauth.com]
+Booking Service running on 3002

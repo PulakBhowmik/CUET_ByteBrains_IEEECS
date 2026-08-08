@@ -1,0 +1,7 @@
+﻿--- catalog ---
+
+> catalog-service@1.0.0 start
+> node src/server.js
+
+Γùç injected env (0) from .env // tip: Γîÿ suppress logs { quiet: true }
+Catalog Service running on 3001
