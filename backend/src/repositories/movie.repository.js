@@ -1,15 +1,22 @@
-const store = require("../data/memoryStore");
+const db = require("../db");
 
-// TODO DATABASE: replace with `SELECT id, title, genre, ... FROM movies`.
-function listMovies() {
-  // Return a clone so callers can't mutate the store by reference.
-  return store.movies.map((m) => ({ ...m }));
+async function listMovies() {
+  const result = await db.query(
+    `SELECT id, title, genre, duration_minutes, rating, poster_url, banner_url, description
+     FROM movies
+     ORDER BY id`
+  );
+  return result.rows;
 }
 
-// TODO DATABASE: replace with `SELECT ... FROM movies WHERE id = $1`.
-function findMovieById(id) {
-  const m = store.movies.find((x) => x.id === id);
-  return m ? { ...m } : null;
+async function findMovieById(id) {
+  const result = await db.query(
+    `SELECT id, title, genre, duration_minutes, rating, poster_url, banner_url, description
+     FROM movies
+     WHERE id = $1`,
+    [id]
+  );
+  return result.rows.length > 0 ? result.rows[0] : null;
 }
 
 module.exports = { listMovies, findMovieById };

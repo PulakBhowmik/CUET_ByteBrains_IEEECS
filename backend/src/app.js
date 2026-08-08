@@ -50,11 +50,18 @@ function adaptMovie(row) {
 }
 
 function adaptShowtime(row) {
+  // Handle Date objects from PostgreSQL
+  let dateStr = row.show_date;
+  if (row.show_date instanceof Date) {
+    // Convert Date to YYYY-MM-DD format
+    dateStr = row.show_date.toISOString().split('T')[0];
+  } else if (typeof row.show_date === 'string') {
+    dateStr = row.show_date;
+  }
+  
   const startTime =
-    row.show_date && row.show_time
-      ? new Date(
-          String(row.show_date) + "T" + String(row.show_time) + "Z"
-        ).toISOString()
+    dateStr && row.show_time
+      ? new Date(dateStr + "T" + String(row.show_time) + "Z").toISOString()
       : null;
   return {
     id: String(row.id),
@@ -62,7 +69,7 @@ function adaptShowtime(row) {
     theatreId: String(row.theatre_id),
     theatreName: row.theatre_name,
     location: row.location || row.theatre_location || null,
-    date: row.show_date ? String(row.show_date) : null,
+    date: dateStr || null,
     time: row.show_time ? String(row.show_time) : null,
     startTime,
     price: row.price != null ? Number(row.price) : null,

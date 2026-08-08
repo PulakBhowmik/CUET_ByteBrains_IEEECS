@@ -1,12 +1,12 @@
 const movieRepo = require("../repositories/movie.repository");
 const ApiError = require("../utils/apiError");
 
-function listMovies() {
+async function listMovies() {
   return movieRepo.listMovies();
 }
 
-function getMovieById(id) {
-  const m = movieRepo.findMovieById(id);
+async function getMovieById(id) {
+  const m = await movieRepo.findMovieById(id);
   if (!m) throw ApiError.notFound(`Movie '${id}' not found`);
   return m;
 }
