@@ -33,51 +33,112 @@ docker compose down -v
 docker compose up --build
 ```
 
+### Run the backend outside Docker (dev mode)
+
+The Express app + worker live in `backend/`. There is **no** `server.js`
+at the repo root — only the backend has one. From the repo root:
+
+```bash
+cd backend
+npm install        # only first time; installs pg, express, helmet, ...
+npm start          # node src/server.js
+# or: npm run dev  # nodemon auto-reload
+```
+
+Run the concurrency test from the repo root once the server is up:
+
+```bash
+node tests/concurrency.js        # default: 25 concurrent buyers
+N=100 node tests/concurrency.js  # bigger hammer
+```
+
 ## API reference
 
 | Method | Path                              | Purpose                                  |
 |--------|-----------------------------------|------------------------------------------|
-| GET    | `/health`                         | Liveness + DB ping                       |
+| GET    | `/health`                         | Liveness probe                           |
 | GET    | `/api/movies`                     | List movies                              |
-| GET    | `/api/movies/:id`                 | Single movie                             |
-| GET    | `/api/showtimes`                  | Showtimes (filters: `movieId`, `date`)   |
-| GET    | `/api/showtimes/:id/seats`        | Seat map for one showtime                |
-| POST   | `/api/seats/hold`                 | Atomic seat hold (returns `bookingRef`)  |
-| POST   | `/api/payment/charge`             | Create payment intent + return gateway URL |
-| POST   | `/webhooks/payment`               | Gateway callback (HMAC-verified)         |
-| GET    | `/api/bookings/:ref`              | Booking status                           |
-| POST   | `/api/otp/send`                   | Send login OTP                           |
-| POST   | `/api/otp/verify`                 | Verify OTP                               |
+| GET    | `/api/movies/:movieId/showtimes`  | Showtimes for a movie                    |
+| GET    | `/api/showtimes`                  | Showtimes (filters: `movieId`, `theatreId`, `date`) |
+| GET    | `/api/showtimes/:showtimeId/seats`| Seat map (also reaps expired holds)      |
+| POST   | `/api/holds`                      | Atomically hold a seat (201 + `BK\d+` ref) |
+| POST   | `/api/payments`                   | Create payment intent + return gateway URL |
+| POST   | `/api/payments/callback`          | Idempotent gateway webhook               |
+| GET    | `/api/bookings/:bookingRef`       | Current booking + payment status         |
+| POST   | `/api/otp/send`                   | Proxy to gateway + dev fallback          |
+| POST   | `/api/otp/verify`                 | Verify the code                          |
 
 ### Hold a seat — exact request
 
 ```bash
-curl -s -X POST http://localhost:3000/api/seats/hold \
+curl -s -X POST http://localhost:3000/api/holds \
   -H 'Content-Type: application/json' \
   -d '{
-        "seatId": 42,
-        "userId": "demo-user-1",
-        "phone":  "+8801712345678"
+        "showtimeId": 1,
+        "seatId":     42,
+        "userId":     "demo-user-1",
+        "phone":      "+8801712345678"
       }'
 ```
 
-Response:
+Response (201):
 
 ```json
 {
-  "bookingRef": "bk_8d2f...",
-  "booking_ref": "bk_8d2f...",
-  "seatId": 42,
-  "expiresAt": "2026-01-15T12:35:00.000Z",
-  "ttlSeconds": 300
+  "success": true,
+  "bookingRef": "BK101",
+  "showtimeId": 1,
+  "seatId":     42,
+  "seatNumber": "D7",
+  "status":     "HELD",
+  "holdExpiresAt": "2026-01-15T12:35:00.000Z"
 }
 ```
 
-If the seat is already held or sold you get `409 seat_unavailable`:
+If the seat is already held or sold you get `409`:
 
 ```json
-{ "error": "seat_unavailable", "message": "Seat is held or sold" }
+{ "error": "seat_unavailable", "message": "Seat is HELD by another customer" }
 ```
+
+### Start a payment — exact request
+
+```bash
+curl -s -X POST http://localhost:3000/api/payments \
+  -H 'Content-Type: application/json' \
+  -d '{
+        "bookingRef": "BK101",
+        "method":     "bkash",
+        "phone":      "+8801712345678"
+      }'
+```
+
+Response (201) — `gatewayUrl` is the page the browser opens to complete the
+payment:
+
+```json
+{
+  "paymentId":  "pay_a1b2c3d4",
+  "bookingRef": "BK101",
+  "amount":     450,
+  "currency":   "BDT",
+  "status":     "PENDING",
+  "gatewayUrl": "http://gateway:9000/checkout?payment_id=pay_a1b2c3d4"
+}
+```
+
+### Gateway callback (idempotent)
+
+The mock gateway (or any replacement) posts back to `/api/payments/callback`
+with:
+
+```json
+{ "event_id": "evt_abc123", "paymentId": "pay_a1b2c3d4", "status": "SUCCEEDED" }
+```
+
+The backend records every `event_id` in the `processed_events` table under a
+`UNIQUE` constraint. A duplicate POST returns `200` with `duplicate: true` and
+the original `bookingStatus` — no booking is ever applied twice.
 
 ### Fetch a seat map — exact request
 
@@ -101,18 +162,13 @@ Each seat object:
 
 `status` is one of `AVAILABLE`, `HELD`, `SOLD`.
 
-### Start a payment
+### Start a payment (see above for the live example)
 
-```bash
-curl -s -X POST http://localhost:3000/api/payment/charge \
-  -H 'Content-Type: application/json' \
-  -d '{
-        "booking_ref": "bk_8d2f...",
-        "method":      "bkash",
-        "phone":       "+8801712345678",
-        "idempotency_key": "bk_8d2f...:bkash"
-      }'
-```
+The repository ships a complete payment flow that goes
+`POST /api/holds` → `POST /api/payments` → user redirected to `gatewayUrl` →
+gateway posts back to `POST /api/payments/callback`. Frontend code in
+`frontend/js/app.js` chains these calls and polls `/api/bookings/:ref` until
+`payment_status === "PAID"`.
 
 ## Concurrency test (Scenario A)
 
@@ -138,7 +194,8 @@ If the test fails the script exits non-zero so it can be wired into CI.
 ┌──────────────┐        ┌──────────────────────────┐        ┌────────────┐
 │  Browser UI  │ <────► │  Express (server.js)     │ <────► │ PostgreSQL │
 │  (frontend/) │  HTTP  │   ├ REST /api/*          │   SQL  │  (db)      │
-│  vanilla JS  │        │   ├ /webhooks/payment    │        └────────────┘
+│  vanilla JS  │        │   ├ /api/payments/      │        └────────────┘
+│   │   callback (HMAC)    │
 └──────────────┘        │   └ express.static SPA   │               ▲
                         │                          │               │
                         │   In-process worker      │ ─── tick ──────┘
@@ -193,7 +250,11 @@ See [`DECISIONS.md`](./DECISIONS.md) for the full design rationale.
 | `WORKER_INTERVAL_MS` | `30000`                                       | Background-worker tick rate            |
 | `WORKER_DISABLED`    | `0`                                           | Set to `1` to disable the worker       |
 | `GATEWAY_SECRET`     | `z2p-2026-secret`                             | HMAC-SHA256 secret for webhook verify  |
-| `GATEWAY_URL`        | `http://gateway:9000`                         | Mock-gateway base URL                  |
+| `GATEWAY_BASE_URL`   | `http://gateway:9000`                         | Mock-gateway base URL                  |
+| `BACKEND_PUBLIC_URL` | `http://localhost:3000`                       | Used to build the gateway callback URL |
+| `SERVICE_FEE`        | `0`                                           | Flat service fee added to the price    |
+| `CURRENCY`           | `BDT`                                         | Sent to the gateway in /api/payments   |
+| `FRONTEND_ORIGIN`    | `*`                                           | CORS origin(s) — comma-separated list  |
 
 ## Project layout
 

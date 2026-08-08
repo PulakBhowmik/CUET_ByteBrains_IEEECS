@@ -1,0 +1,189 @@
+// =============================================================================
+// memoryStore.js — in-memory data for the CinemaSeat backend.
+//
+// This file is the ONLY place that owns raw state. All access flows through the
+// repository layer (movie/showtime/seat/booking/payment.repository.js). When
+// PostgreSQL is introduced, the repositories will be swapped and this file will
+// be removed; controllers and services will not need to change.
+// =============================================================================
+
+const today = new Date();
+const todayISO = today.toISOString().slice(0, 10);
+const tomorrowISO = new Date(today.getTime() + 86400000)
+  .toISOString()
+  .slice(0, 10);
+
+const SEAT_ROWS = ["A", "B", "C", "D", "E", "F", "G", "H"];
+const SEATS_PER_ROW = 12;
+
+function buildSeatsForShowtime(showtimeId, price) {
+  const seats = [];
+  for (const row of SEAT_ROWS) {
+    for (let n = 1; n <= SEATS_PER_ROW; n++) {
+      seats.push({
+        id: `${showtimeId}_${row}${n}`,
+        showtimeId,
+        row,
+        number: n,
+        seatNumber: `${row}${n}`,
+        price,
+        status: "AVAILABLE",
+        heldBy: null,
+        holdExpiresAt: null,
+      });
+    }
+  }
+  return seats;
+}
+
+const theatres = [
+  { id: "theatre_001", name: "Star Cineplex", location: "Chattogram" },
+  { id: "theatre_002", name: "Silver Screen", location: "Chattogram" },
+  { id: "theatre_003", name: "PVR Premium", location: "Dhaka" },
+];
+
+const movies = [
+  {
+    id: "movie_001",
+    title: "Spider-Man: Brand New Day",
+    genre: "Action, Adventure",
+    duration: 135,
+    rating: 8.6,
+    poster:
+      "https://images.unsplash.com/photo-1635805737707-575885ab0820?auto=format&fit=crop&w=600&q=80",
+    banner:
+      "https://images.unsplash.com/photo-1536440136628-849c177e76a1?auto=format&fit=crop&w=1600&q=80",
+    description:
+      "Peter Parker faces a new chapter of threats in New York while balancing his life as a hero and a friend.",
+  },
+  {
+    id: "movie_002",
+    title: "The Last Voyage",
+    genre: "Sci-Fi, Drama",
+    duration: 148,
+    rating: 8.2,
+    poster:
+      "https://images.unsplash.com/photo-1518709268805-4e9042af2176?auto=format&fit=crop&w=600&q=80",
+    banner:
+      "https://images.unsplash.com/photo-1446776877081-d282a0f896e2?auto=format&fit=crop&w=1600&q=80",
+    description:
+      "A deep-space crew takes one final journey beyond the edge of the known universe to deliver a message home.",
+  },
+  {
+    id: "movie_003",
+    title: "Midnight Heist",
+    genre: "Thriller, Crime",
+    duration: 122,
+    rating: 7.9,
+    poster:
+      "https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=600&q=80",
+    banner:
+      "https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=1600&q=80",
+    description:
+      "A retired thief is pulled back in for one last job, but nothing about the plan goes according to script.",
+  },
+  {
+    id: "movie_004",
+    title: "Echoes of Tomorrow",
+    genre: "Drama, Romance",
+    duration: 118,
+    rating: 8.1,
+    poster:
+      "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80",
+    banner:
+      "https://images.unsplash.com/photo-1485095329183-d0797cdc5676?auto=format&fit=crop&w=1600&q=80",
+    description:
+      "Two strangers keep meeting across timelines and must decide whether destiny is something you choose.",
+  },
+  {
+    id: "movie_005",
+    title: "Crimson Horizon",
+    genre: "Action, Sci-Fi",
+    duration: 142,
+    rating: 8.4,
+    poster:
+      "https://images.unsplash.com/photo-1542204165-65bf26472b9b?auto=format&fit=crop&w=600&q=80",
+    banner:
+      "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=1600&q=80",
+    description:
+      "On a colonized Mars, a marshal uncovers a conspiracy that could reignite a war between Earth and the outer colonies.",
+  },
+  {
+    id: "movie_006",
+    title: "Laugh Out Loud",
+    genre: "Comedy",
+    duration: 105,
+    rating: 7.4,
+    poster:
+      "https://images.unsplash.com/photo-1514306191717-452ec28c7814?auto=format&fit=crop&w=600&q=80",
+    banner:
+      "https://images.unsplash.com/photo-1502139214982-d0ad755818d8?auto=format&fit=crop&w=1600&q=80",
+    description:
+      "A struggling stand-up comedian accidentally becomes the voice of a viral political movement.",
+  },
+];
+
+const showtimes = [
+  { id: "show_001", movieId: "movie_001", theatreId: "theatre_001", date: todayISO,    startTime: "10:30", price: 450 },
+  { id: "show_002", movieId: "movie_001", theatreId: "theatre_001", date: todayISO,    startTime: "13:30", price: 450 },
+  { id: "show_003", movieId: "movie_001", theatreId: "theatre_001", date: todayISO,    startTime: "19:30", price: 500 },
+  { id: "show_004", movieId: "movie_002", theatreId: "theatre_002", date: todayISO,    startTime: "16:00", price: 420 },
+  { id: "show_005", movieId: "movie_002", theatreId: "theatre_002", date: tomorrowISO, startTime: "20:00", price: 460 },
+  { id: "show_006", movieId: "movie_003", theatreId: "theatre_001", date: todayISO,    startTime: "21:30", price: 480 },
+  { id: "show_007", movieId: "movie_004", theatreId: "theatre_002", date: todayISO,    startTime: "18:00", price: 420 },
+  { id: "show_008", movieId: "movie_005", theatreId: "theatre_001", date: todayISO,    startTime: "14:00", price: 450 },
+  { id: "show_009", movieId: "movie_006", theatreId: "theatre_002", date: todayISO,    startTime: "11:00", price: 380 },
+];
+
+// Decorate showtimes with the theatre display fields the frontend expects.
+for (const show of showtimes) {
+  const t = theatres.find((th) => th.id === show.theatreId);
+  show.theatreName = t ? t.name : "";
+  show.location = t ? t.location : "";
+}
+
+// Build per-showtime seat snapshots and sprinkle some HELD / BOOKED seats.
+const seats = [];
+const expSoon = new Date(Date.now() + 30 * 1000).toISOString();
+const expLater = new Date(Date.now() + 4 * 60 * 1000).toISOString();
+
+for (const show of showtimes) {
+  const rows = buildSeatsForShowtime(show.id, show.price);
+  // booked seats
+  for (const s of rows) {
+    if (s.row === "E" && [7, 8, 9].includes(s.number)) s.status = "BOOKED";
+    else if (s.row === "D" && [5, 6].includes(s.number)) s.status = "BOOKED";
+    else if (s.row === "F" && [1, 2].includes(s.number)) s.status = "BOOKED";
+  }
+  // held seats
+  for (const s of rows) {
+    if (s.row === "C" && [4, 5].includes(s.number)) {
+      s.status = "HELD";
+      s.holdExpiresAt = expSoon;
+    } else if (s.row === "B" && s.number === 10) {
+      s.status = "HELD";
+      s.holdExpiresAt = expLater;
+    }
+  }
+  seats.push(...rows);
+}
+
+const bookings = []; // { bookingRef, showtimeId, seatId, phone, status, totalAmount, createdAt, updatedAt }
+const payments = []; // { paymentId, bookingRef, amount, currency, status, gatewayRaw, createdAt, updatedAt }
+const processedGatewayEvents = new Set(); // event_id strings
+
+// Bookings counter, persists across HMR via globalThis to keep BK001.. stable.
+if (!globalThis.__cinemaseat_state) {
+  globalThis.__cinemaseat_state = { bookingCounter: 100 };
+}
+
+module.exports = {
+  theatres,
+  movies,
+  showtimes,
+  seats,
+  bookings,
+  payments,
+  processedGatewayEvents,
+  state: globalThis.__cinemaseat_state,
+};

@@ -3,10 +3,22 @@
 Architecture and design choices, with the reasoning that locked them in.
 This document is read by reviewers during the IEEE CS Hackathon judging.
 
-## 1. Concurrency model — atomic UPDATE, no read-then-write
+## 1. Concurrency model — `SELECT … FOR UPDATE` + transaction
 
-**Decision:** A seat hold is a single SQL `UPDATE ... WHERE ... RETURNING`
-on the `seat_status` table. We never `SELECT` then `UPDATE`.
+**Decision:** A seat hold is a single transaction in `backend/src/app.js`
+that does:
+
+```sql
+SELECT seat_id, status, hold_expires_at
+  FROM seats JOIN seat_status ...
+ WHERE seat_id = $1 AND showtime_id = $2
+   FOR UPDATE OF seat_status;
+```
+
+and then, **in the same transaction**, either throws 409 (if `BOOKED` or
+`HELD & not expired`) or runs a single `UPDATE seat_status SET status='HELD',
+hold_expires_at=…` followed by an `INSERT INTO bookings`. We never
+`SELECT` then `UPDATE` across two separate calls.
 
 **Why:**
 
@@ -46,40 +58,53 @@ the backend container. It does two things:
 **Trade-off:** Worker dies with the container. We accept this for the demo;
 in production we'd run it as a sidecar or use Postgres LISTEN/NOTIFY.
 
-## 3. Webhook integrity — HMAC-SHA256 signature verification
+## 3. Webhook integrity — HMAC-SHA256 + idempotent event log
 
 **Decision:** The mock payment gateway signs every webhook payload with
-`GATEWAY_SECRET` (HMAC-SHA256). `POST /webhooks/payment` recomputes the
-signature on the raw body and rejects on mismatch with `401 invalid_sig`.
+`GATEWAY_SECRET` (HMAC-SHA256). `POST /api/payments/callback` first
+recomputes the signature on the raw body and rejects on mismatch with
+`401 invalid_sig`. On a valid signature, it records the `event_id` in the
+`processed_events` table (UNIQUE constraint) and replays are answered with
+`200 { received: true, duplicate: true, bookingStatus: <current> }`.
 
 **Why:**
 
 - Webhook endpoints are public URLs. Without a signature check, anyone can
-  POST `{status: "SUCCESS"}` and mint free bookings.
-- HMAC-SHA256 with a shared secret is the industry default (Stripe,
-  Razorpay, bKash). Implementing it in the demo proves we understand the
-  pattern rather than just trusting an `isTrusted` flag.
+  POST `{status: "SUCCEEDED"}` and mint free bookings. HMAC-SHA256 with a
+  shared secret is the industry default (Stripe, Razorpay, bKash) —
+  implementing it in the demo proves we understand the pattern rather than
+  just trusting an `isTrusted` flag.
+- Even with HMAC, the gateway may **legitimately** re-deliver the same
+  event (network blip, retry). The `processed_events` table makes the
+  side-effect idempotent: the first delivery applies the booking change
+  inside a transaction; every later delivery is a no-op that returns the
+  current booking state.
 
-**Trade-off:** Shared secret is fine for a single gateway integration; for
-multi-tenant we would rotate per-tenant keys.
+**Trade-off:** One extra round-trip per webhook (the `INSERT … ON CONFLICT`
+on `processed_events`). Strictly cheaper than a double-apply bug.
 
-## 4. Payment idempotency — idempotency_key column
+## 4. Payment idempotency — both at /api/payments and at /api/payments/callback
 
-**Decision:** `POST /api/payment/charge` requires an `idempotency_key`
-(`<booking_ref>:<method>` by default). If a second call arrives with the
-same key, the previous response is returned unchanged. The webhook handler
-also records processed webhook IDs in a small dedup table.
+**Decision:**
+
+- `POST /api/payments` stores a unique `idempotency_key` (default
+  `<bookingRef>:<method>`) on the `payments` row via `INSERT … ON CONFLICT
+  (payment_id) DO NOTHING`. If the frontend retries, the same row is reused.
+- `POST /api/payments/callback` uses the `event_id` of the webhook as the
+  idempotency token, recorded in the `processed_events` table (UNIQUE
+  constraint).
 
 **Why:**
 
 - Networks drop and retry. Without idempotency, the same charge could be
   initiated twice, leaving the seat sold while the user sees a "failed"
   error.
-- With idempotency, the frontend (and gateway) can safely retry without
-  us inventing a new payment.
+- Two layers of idempotency — one for the **outbound** request
+  (`/api/payments`) and one for the **inbound** callback
+  (`/api/payments/callback`) — cover both directions of the network race.
 
 **Trade-off:** We must persist the key on the first attempt; this is one
-extra round-trip per payment but it's strictly cheaper than a duplicate
+extra round-trip per payment but it is strictly cheaper than a duplicate
 charge.
 
 ## 5. Schema — `seat_status` separated from `seats`

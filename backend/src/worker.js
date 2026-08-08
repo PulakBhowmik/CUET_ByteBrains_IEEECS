@@ -105,13 +105,35 @@ async function tick() {
   try {
     await releaseExpiredHolds();
   } catch (err) {
-    console.error("[worker] releaseExpiredHolds failed:", err.message);
+    console.error("[worker] releaseExpiredHolds failed:", describeError(err));
   }
   try {
     await cancelAbandonedPayments();
   } catch (err) {
-    console.error("[worker] cancelAbandonedPayments failed:", err.message);
+    console.error("[worker] cancelAbandonedPayments failed:", describeError(err));
   }
+}
+
+// pg AggregateError (ECONNREFUSED, DNS failure, ...) has an empty top-level
+// `.message` and buries the real cause in `.errors[]`. This helper surfaces
+// the useful fields regardless of the shape of the rejection.
+function describeError(err) {
+  if (!err) return String(err);
+  if (typeof err === "string") return err;
+  const parts = [];
+  if (err.code) parts.push("code=" + err.code);
+  if (err.message) parts.push("message=" + err.message);
+  if (Array.isArray(err.errors) && err.errors.length) {
+    parts.push(
+      "causes=[" +
+        err.errors
+          .map((e) => (e && e.message) || String(e))
+          .join("; ") +
+        "]",
+    );
+  }
+  if (err.stack) parts.push("stack=" + err.stack.split("\n")[0]);
+  return parts.length ? parts.join(" ") : String(err);
 }
 
 function start() {
